@@ -1,0 +1,164 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: arcadia-grants-backend
+  namespace: arcadia-grants
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: arcadia-grants-backend
+  template:
+    metadata:
+      labels:
+        app: arcadia-grants-backend
+    spec:
+      containers:
+      - name: backend
+        image: arcadia-grants/backend:latest
+        ports:
+        - containerPort: 8080
+          name: http
+        - containerPort: 9090
+          name: metrics
+        env:
+        - name: DB_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: arcadia-grants-config
+              key: DB_HOST
+        - name: DB_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: arcadia-grants-config
+              key: DB_PORT
+        - name: DB_NAME
+          valueFrom:
+            configMapKeyRef:
+              name: arcadia-grants-config
+              key: DB_NAME
+        - name: DB_USER
+          valueFrom:
+            configMapKeyRef:
+              name: arcadia-grants-config
+              key: DB_USER
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: arcadia-grants-secrets
+              key: DB_PASSWORD
+        - name: REDIS_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: arcadia-grants-config
+              key: REDIS_HOST
+        - name: REDIS_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: arcadia-grants-config
+              key: REDIS_PORT
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: arcadia-grants-secrets
+              key: REDIS_PASSWORD
+        - name: BLOCKCHAIN_RPC_URL
+          valueFrom:
+            configMapKeyRef:
+              name: arcadia-grants-config
+              key: BLOCKCHAIN_RPC_URL
+        - name: BLOCKCHAIN_PRIVATE_KEY
+          valueFrom:
+            secretKeyRef:
+              name: arcadia-grants-secrets
+              key: BLOCKCHAIN_PRIVATE_KEY
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: arcadia-grants-secrets
+              key: JWT_SECRET
+        - name: API_KEY_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: arcadia-grants-secrets
+              key: API_KEY_SECRET
+        - name: TELEGRAM_BOT_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: arcadia-grants-secrets
+              key: TELEGRAM_BOT_TOKEN
+        - name: TELEGRAM_CHAT_ID
+          valueFrom:
+            secretKeyRef:
+              name: arcadia-grants-secrets
+              key: TELEGRAM_CHAT_ID
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1001
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: arcadia-grants-backend-service
+  namespace: arcadia-grants
+spec:
+  selector:
+    app: arcadia-grants-backend
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+  - name: metrics
+    port: 9090
+    targetPort: 9090
+  type: ClusterIP
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: arcadia-grants-backend-hpa
+  namespace: arcadia-grants
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: arcadia-grants-backend
+  minReplicas: 3
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80

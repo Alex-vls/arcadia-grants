@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: arcadia-grants-config
+  namespace: arcadia-grants
+data:
+  # Database configuration
+  DB_HOST: "postgres-service"
+  DB_PORT: "5432"
+  DB_NAME: "arcadia_grants"
+  DB_USER: "arcadia_user"
+  
+  # Redis configuration
+  REDIS_HOST: "redis-service"
+  REDIS_PORT: "6379"
+  REDIS_DB: "0"
+  
+  # Blockchain configuration
+  BLOCKCHAIN_RPC_URL: "https://rpc.arcadia.network"
+  BLOCKCHAIN_CHAIN_ID: "1234"
+  BLOCKCHAIN_CONTRACT_ADDRESS: "0x1234567890abcdef1234567890abcdef12345678"
+  
+  # API configuration
+  API_PORT: "8080"
+  API_HOST: "0.0.0.0"
+  API_CORS_ORIGINS: "https://arcadia-grants.com,https://www.arcadia-grants.com"
+  
+  # Security configuration
+  JWT_SECRET: "your-super-secret-jwt-key-change-in-production"
+  API_KEY_SECRET: "your-super-secret-api-key-change-in-production"
+  
+  # Integrations configuration
+  ARCADIA_ID_URL: "https://id.arcadia.network"
+  ARCADIA_PAY_URL: "https://pay.arcadia.network"
+  VELES_SECURITY_URL: "https://security.veles.network"
+  TELEGRAM_BOT_TOKEN: "your-telegram-bot-token"
+  TELEGRAM_CHAT_ID: "your-telegram-chat-id"
+  
+  # Monitoring configuration
+  PROMETHEUS_ENABLED: "true"
+  METRICS_PORT: "9090"
+  
+  # Logging configuration
+  LOG_LEVEL: "info"
+  LOG_FORMAT: "json"

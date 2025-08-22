@@ -1,0 +1,174 @@
+# Prometheus ServiceMonitor
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: arcadia-grants-backend-monitor
+  namespace: arcadia-grants
+  labels:
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app: arcadia-grants-backend
+  endpoints:
+  - port: metrics
+    interval: 30s
+    path: /metrics
+---
+# Grafana Dashboard ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: arcadia-grants-dashboard
+  namespace: arcadia-grants
+  labels:
+    grafana_dashboard: "1"
+data:
+  arcadia-grants-dashboard.json: |
+    {
+      "dashboard": {
+        "id": null,
+        "title": "Arcadia Grants Dashboard",
+        "tags": ["arcadia-grants", "blockchain"],
+        "timezone": "browser",
+        "panels": [
+          {
+            "id": 1,
+            "title": "API Requests per Second",
+            "type": "graph",
+            "targets": [
+              {
+                "expr": "rate(http_requests_total[5m])",
+                "legendFormat": "{{method}} {{endpoint}}"
+              }
+            ]
+          },
+          {
+            "id": 2,
+            "title": "Database Connections",
+            "type": "graph",
+            "targets": [
+              {
+                "expr": "db_connections_active",
+                "legendFormat": "Active Connections"
+              }
+            ]
+          },
+          {
+            "id": 3,
+            "title": "Blockchain Transactions",
+            "type": "graph",
+            "targets": [
+              {
+                "expr": "rate(blockchain_transactions_total[5m])",
+                "legendFormat": "Transactions/sec"
+              }
+            ]
+          },
+          {
+            "id": 4,
+            "title": "Grant Applications",
+            "type": "stat",
+            "targets": [
+              {
+                "expr": "grants_total",
+                "legendFormat": "Total Grants"
+              }
+            ]
+          },
+          {
+            "id": 5,
+            "title": "Active Voting Sessions",
+            "type": "stat",
+            "targets": [
+              {
+                "expr": "voting_sessions_active",
+                "legendFormat": "Active Sessions"
+              }
+            ]
+          },
+          {
+            "id": 6,
+            "title": "Charity Donations",
+            "type": "stat",
+            "targets": [
+              {
+                "expr": "charity_donations_total",
+                "legendFormat": "Total Donations"
+              }
+            ]
+          }
+        ],
+        "time": {
+          "from": "now-1h",
+          "to": "now"
+        },
+        "refresh": "30s"
+      }
+    }
+---
+# Alerting Rules
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: arcadia-grants-alerts
+  namespace: arcadia-grants
+  labels:
+    release: prometheus
+spec:
+  groups:
+  - name: arcadia-grants
+    rules:
+    - alert: HighErrorRate
+      expr: rate(http_requests_total{status=~"5.."}[5m]) > 0.1
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "High error rate detected"
+        description: "Error rate is {{ $value }} errors per second"
+    
+    - alert: DatabaseConnectionHigh
+      expr: db_connections_active > 80
+      for: 2m
+      labels:
+        severity: warning
+      annotations:
+        summary: "High database connections"
+        description: "Database has {{ $value }} active connections"
+    
+    - alert: BackendDown
+      expr: up{app="arcadia-grants-backend"} == 0
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Backend service is down"
+        description: "Backend service has been down for more than 1 minute"
+    
+    - alert: FrontendDown
+      expr: up{app="arcadia-grants-frontend"} == 0
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Frontend service is down"
+        description: "Frontend service has been down for more than 1 minute"
+    
+    - alert: HighMemoryUsage
+      expr: (container_memory_usage_bytes{container="backend"} / container_spec_memory_limit_bytes{container="backend"}) * 100 > 85
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "High memory usage"
+        description: "Backend memory usage is {{ $value }}%"
+    
+    - alert: HighCPUUsage
+      expr: (rate(container_cpu_usage_seconds_total{container="backend"}[5m]) / container_spec_cpu_quota{container="backend"}) * 100 > 80
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "High CPU usage"
+        description: "Backend CPU usage is {{ $value }}%"
